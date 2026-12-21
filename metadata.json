@@ -1,0 +1,6 @@
+{
+  "name": "ALIAS - Générateur d'E-books Intelligents & Immersifs",
+  "description": "Transformez vos idées en véritables livres numériques illustrés avec cohérence des personnages, lecteur feuilletable 3D réaliste et narration vocale.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

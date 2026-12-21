@@ -1,0 +1,437 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ---------------------------------------------------------
+    // 1. Global Safety Net (Default Deny)
+    // ---------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // 2. Reusable Hardened Primitives
+    // ---------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptionalBoundedString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalBoundedInt(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isOptionalBoundedList(data, key, maxItems) {
+      return !(key in data) || (data[key] is list && data[key].size() <= maxItems);
+    }
+
+    function isOptionalMap(data, key) {
+      return !(key in data) || (data[key] is map);
+    }
+
+    // ---------------------------------------------------------
+    // 3. Entity Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && isOptionalBoundedString(data, 'photoURL', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookFields(data, expectedOwnerId) {
+      return data.ownerId is string
+        && data.ownerId == expectedOwnerId
+        && isValidId(data.ownerId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 400
+        && data.type is string
+        && data.type.size() >= 1
+        && data.type.size() <= 40
+        && data.language is string
+        && data.language.size() >= 1
+        && data.language.size() <= 60
+        && data.targetAudience is string
+        && data.targetAudience.size() <= 200
+        && data.writingStyle is string
+        && data.writingStyle.size() >= 1
+        && data.writingStyle.size() <= 40
+        && data.visualStyle is string
+        && data.visualStyle.size() >= 1
+        && data.visualStyle.size() <= 40
+        && data.layoutTemplate is string
+        && data.layoutTemplate.size() >= 1
+        && data.layoutTemplate.size() <= 40
+        && data.enableImages is bool
+        && data.enableVoice is bool
+        && data.chapterCount is int
+        && data.chapterCount >= 0
+        && data.chapterCount <= 100
+        && isOptionalBoundedString(data, 'subtitle', 500)
+        && isOptionalBoundedString(data, 'description', 12000)
+        && isOptionalBoundedString(data, 'salesDescription', 15000)
+        && isOptionalBoundedString(data, 'generalIntroduction', 25000)
+        && isOptionalBoundedString(data, 'generalConclusion', 25000)
+        && isOptionalBoundedInt(data, 'targetChapters', 1, 100)
+        && isOptionalBoundedInt(data, 'targetPages', 1, 500)
+        && isOptionalBoundedString(data, 'textDensity', 40)
+        && isOptionalBoundedInt(data, 'wordsPerPage', 50, 1200)
+        && isOptionalBoundedString(data, 'coverImage', 450000)
+        && isOptionalBoundedString(data, 'coverMode', 20)
+        && isOptionalBoundedString(data, 'coverColor', 20)
+        && isOptionalBoundedString(data, 'coverPrompt', 2000)
+        && isOptionalBoundedString(data, 'coverUpdatedAt', 60)
+        && isOptionalMap(data, 'coverBrief')
+        && isOptionalBoundedList(data, 'characters', 50)
+        && isOptionalBoundedList(data, 'glossary', 150)
+        && isOptionalBoundedList(data, 'bibliography', 100)
+        && isOptionalMap(data, 'specification')
+        && isOptionalMap(data, 'qualityAudit')
+        && isOptionalMap(data, 'researchDossier')
+        && isOptionalMap(data, 'translations')
+        && isOptionalBool(data, 'isUserCreation')
+        && isOptionalBool(data, 'isVerbatimUserText')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserBook(data, userId, bookId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'type', 'language', 'targetAudience',
+          'writingStyle', 'visualStyle', 'layoutTemplate', 'enableImages',
+          'enableVoice', 'chapterCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'subtitle', 'description', 'salesDescription',
+          'generalIntroduction', 'generalConclusion', 'type', 'language',
+          'targetAudience', 'writingStyle', 'visualStyle', 'layoutTemplate',
+          'enableImages', 'enableVoice', 'chapterCount', 'targetChapters',
+          'targetPages', 'textDensity', 'wordsPerPage', 'coverImage', 'coverMode',
+          'coverColor', 'coverPrompt', 'coverUpdatedAt', 'coverBrief',
+          'characters', 'glossary', 'bibliography', 'specification',
+          'qualityAudit', 'researchDossier', 'translations',
+          'imageGenerationNotice', 'isUserCreation', 'isVerbatimUserText',
+          'lastReadPage', 'readingProgress', 'bookmarks', 'shareId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id == bookId
+        && isValidId(data.id)
+        && isValidBookFields(data, userId)
+        && isOptionalBoundedString(data, 'imageGenerationNotice', 1000)
+        && isOptionalBoundedInt(data, 'lastReadPage', 0, 5000)
+        && isOptionalBoundedInt(data, 'readingProgress', 0, 100)
+        && isOptionalBoundedList(data, 'bookmarks', 200)
+        && (!( 'shareId' in data ) || isValidId(data.shareId));
+    }
+
+    function isValidBookChapter(data, userId, bookId, chapterId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'bookId', 'number', 'title', 'paragraphs', 'scenes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'bookId', 'number', 'title', 'objective', 'notions',
+          'epigraph', 'paragraphs', 'scenes', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id == chapterId
+        && isValidId(data.id)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.bookId is string
+        && data.bookId == bookId
+        && isValidId(data.bookId)
+        && data.number is int
+        && data.number >= 1
+        && data.number <= 200
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 400
+        && isOptionalBoundedString(data, 'objective', 1000)
+        && isOptionalBoundedList(data, 'notions', 50)
+        && isOptionalBoundedString(data, 'epigraph', 1000)
+        && data.paragraphs is list
+        && data.paragraphs.size() <= 120
+        && (data.paragraphs.size() == 0 || data.paragraphs[0] is string)
+        && data.scenes is list
+        && data.scenes.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedBook(data, shareId) {
+      return data.keys().hasAll([
+          'shareId', 'bookId', 'ownerId', 'isPublished', 'title', 'type', 'language',
+          'targetAudience', 'writingStyle', 'visualStyle', 'layoutTemplate',
+          'enableImages', 'enableVoice', 'chapterCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'shareId', 'bookId', 'ownerId', 'isPublished', 'title', 'subtitle',
+          'description', 'salesDescription', 'generalIntroduction', 'generalConclusion',
+          'type', 'language', 'targetAudience', 'writingStyle', 'visualStyle',
+          'layoutTemplate', 'enableImages', 'enableVoice', 'chapterCount',
+          'targetChapters', 'targetPages', 'textDensity', 'wordsPerPage',
+          'coverImage', 'coverMode', 'coverColor', 'coverPrompt', 'coverUpdatedAt',
+          'coverBrief', 'characters', 'glossary', 'bibliography', 'specification',
+          'qualityAudit', 'researchDossier', 'translations',
+          'isUserCreation', 'isVerbatimUserText', 'createdAt', 'updatedAt'
+        ])
+        && data.shareId is string
+        && data.shareId == shareId
+        && isValidId(data.shareId)
+        && data.bookId is string
+        && isValidId(data.bookId)
+        && data.isPublished is bool
+        && isValidBookFields(data, data.ownerId);
+    }
+
+    function isValidSharedBookChapter(data, shareId, chapterId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'shareId', 'number', 'title', 'paragraphs', 'scenes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'shareId', 'number', 'title', 'objective', 'notions',
+          'epigraph', 'paragraphs', 'scenes', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id == chapterId
+        && isValidId(data.id)
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.shareId is string
+        && data.shareId == shareId
+        && isValidId(data.shareId)
+        && data.number is int
+        && data.number >= 1
+        && data.number <= 200
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 400
+        && isOptionalBoundedString(data, 'objective', 1000)
+        && isOptionalBoundedList(data, 'notions', 50)
+        && isOptionalBoundedString(data, 'epigraph', 1000)
+        && data.paragraphs is list
+        && data.paragraphs.size() <= 120
+        && (data.paragraphs.size() == 0 || data.paragraphs[0] is string)
+        && data.scenes is list
+        && data.scenes.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // 4. Collection Match Blocks
+    // ---------------------------------------------------------
+
+    // Users (Private PII isolated exclusively to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Private User Books
+      match /books/{bookId} {
+        allow get: if isValidId(userId) && isValidId(bookId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(bookId)
+          && isOwner(userId)
+          && isValidUserBook(incoming(), userId, bookId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(bookId)
+          && isOwner(userId)
+          && isValidUserBook(incoming(), userId, bookId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastReadPage', 'readingProgress', 'bookmarks', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'subtitle', 'description', 'salesDescription',
+              'generalIntroduction', 'generalConclusion', 'type', 'language',
+              'targetAudience', 'writingStyle', 'visualStyle', 'layoutTemplate',
+              'enableImages', 'enableVoice', 'chapterCount', 'targetChapters',
+              'targetPages', 'textDensity', 'wordsPerPage', 'coverImage', 'coverMode',
+              'coverColor', 'coverPrompt', 'coverUpdatedAt', 'coverBrief',
+              'characters', 'glossary', 'bibliography', 'specification',
+              'qualityAudit', 'researchDossier', 'translations',
+              'imageGenerationNotice', 'isUserCreation', 'isVerbatimUserText',
+              'lastReadPage', 'readingProgress', 'bookmarks', 'shareId', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(bookId) && isOwner(userId);
+
+        // Chapters Subcollection (Master Gate checks parent UserBook ownership)
+        match /chapters/{chapterId} {
+          allow get: if isValidId(userId)
+            && isValidId(bookId)
+            && isValidId(chapterId)
+            && isOwner(userId)
+            && exists(/databases/$(database)/documents/users/$(userId)/books/$(bookId));
+          allow list: if isValidId(userId)
+            && isValidId(bookId)
+            && isOwner(userId)
+            && existing().ownerId == request.auth.uid
+            && exists(/databases/$(database)/documents/users/$(userId)/books/$(bookId));
+          allow create: if isValidId(userId)
+            && isValidId(bookId)
+            && isValidId(chapterId)
+            && isOwner(userId)
+            && exists(/databases/$(database)/documents/users/$(userId)/books/$(bookId))
+            && get(/databases/$(database)/documents/users/$(userId)/books/$(bookId)).data.ownerId == request.auth.uid
+            && isValidBookChapter(incoming(), userId, bookId, chapterId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time;
+          allow update: if isValidId(userId)
+            && isValidId(bookId)
+            && isValidId(chapterId)
+            && isOwner(userId)
+            && exists(/databases/$(database)/documents/users/$(userId)/books/$(bookId))
+            && get(/databases/$(database)/documents/users/$(userId)/books/$(bookId)).data.ownerId == request.auth.uid
+            && isValidBookChapter(incoming(), userId, bookId, chapterId)
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().bookId == existing().bookId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'number', 'title', 'objective', 'notions', 'epigraph', 'paragraphs', 'scenes', 'updatedAt'
+            ]);
+          allow delete: if isValidId(userId)
+            && isValidId(bookId)
+            && isValidId(chapterId)
+            && isOwner(userId)
+            && exists(/databases/$(database)/documents/users/$(userId)/books/$(bookId));
+        }
+      }
+    }
+
+    // Published Shared Books (Direct-link get allowed when isPublished == true; list strictly owner-scoped)
+    match /sharedBooks/{shareId} {
+      allow get: if isValidId(shareId) && (resource == null || existing().isPublished == true);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(shareId)
+        && isValidSharedBook(incoming(), shareId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(shareId)
+        && isValidSharedBook(incoming(), shareId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().shareId == existing().shareId
+        && incoming().bookId == existing().bookId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'isPublished', 'title', 'subtitle', 'description', 'salesDescription',
+          'generalIntroduction', 'generalConclusion', 'type', 'language',
+          'targetAudience', 'writingStyle', 'visualStyle', 'layoutTemplate',
+          'enableImages', 'enableVoice', 'chapterCount', 'targetChapters',
+          'targetPages', 'textDensity', 'wordsPerPage', 'coverImage', 'coverMode',
+          'coverColor', 'coverPrompt', 'coverUpdatedAt', 'coverBrief',
+          'characters', 'glossary', 'bibliography', 'specification',
+          'qualityAudit', 'researchDossier', 'translations',
+          'isUserCreation', 'isVerbatimUserText', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser()
+        && isValidId(shareId)
+        && existing().ownerId == request.auth.uid;
+
+      // Chapters under a Published Shared Book
+      match /chapters/{chapterId} {
+        allow get: if isValidId(shareId)
+          && isValidId(chapterId)
+          && exists(/databases/$(database)/documents/sharedBooks/$(shareId))
+          && get(/databases/$(database)/documents/sharedBooks/$(shareId)).data.isPublished == true;
+        allow list: if isValidId(shareId)
+          && exists(/databases/$(database)/documents/sharedBooks/$(shareId))
+          && get(/databases/$(database)/documents/sharedBooks/$(shareId)).data.isPublished == true;
+        allow create: if isVerifiedUser()
+          && isValidId(shareId)
+          && isValidId(chapterId)
+          && exists(/databases/$(database)/documents/sharedBooks/$(shareId))
+          && get(/databases/$(database)/documents/sharedBooks/$(shareId)).data.ownerId == request.auth.uid
+          && incoming().ownerId == request.auth.uid
+          && isValidSharedBookChapter(incoming(), shareId, chapterId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(shareId)
+          && isValidId(chapterId)
+          && exists(/databases/$(database)/documents/sharedBooks/$(shareId))
+          && get(/databases/$(database)/documents/sharedBooks/$(shareId)).data.ownerId == request.auth.uid
+          && isValidSharedBookChapter(incoming(), shareId, chapterId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().shareId == existing().shareId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'number', 'title', 'objective', 'notions', 'epigraph', 'paragraphs', 'scenes', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser()
+          && isValidId(shareId)
+          && isValidId(chapterId)
+          && exists(/databases/$(database)/documents/sharedBooks/$(shareId))
+          && get(/databases/$(database)/documents/sharedBooks/$(shareId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

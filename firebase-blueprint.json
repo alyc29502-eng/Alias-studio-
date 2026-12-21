@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated ALIAS author profile isolated to its owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "UserBook": {
+      "title": "UserBook",
+      "description": "Private cloud-synced e-book belonging to an authenticated user across all origins and devices.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "subtitle": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 12000 },
+        "salesDescription": { "type": "string", "maxLength": 15000 },
+        "generalIntroduction": { "type": "string", "maxLength": 25000 },
+        "generalConclusion": { "type": "string", "maxLength": 25000 },
+        "type": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "language": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "targetAudience": { "type": "string", "maxLength": 200 },
+        "writingStyle": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "visualStyle": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "layoutTemplate": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "enableImages": { "type": "boolean" },
+        "enableVoice": { "type": "boolean" },
+        "chapterCount": { "type": "integer" },
+        "targetChapters": { "type": "integer" },
+        "targetPages": { "type": "integer" },
+        "textDensity": { "type": "string", "maxLength": 40 },
+        "wordsPerPage": { "type": "integer" },
+        "coverImage": { "type": "string", "maxLength": 450000 },
+        "coverMode": { "type": "string", "maxLength": 20 },
+        "coverColor": { "type": "string", "maxLength": 20 },
+        "coverPrompt": { "type": "string", "maxLength": 2000 },
+        "coverUpdatedAt": { "type": "string", "maxLength": 60 },
+        "coverBrief": { "type": "object" },
+        "characters": { "type": "array" },
+        "glossary": { "type": "array" },
+        "bibliography": { "type": "array" },
+        "specification": { "type": "object" },
+        "qualityAudit": { "type": "object" },
+        "researchDossier": { "type": "object" },
+        "translations": { "type": "object" },
+        "imageGenerationNotice": { "type": "string", "maxLength": 1000 },
+        "isUserCreation": { "type": "boolean" },
+        "isVerbatimUserText": { "type": "boolean" },
+        "lastReadPage": { "type": "integer" },
+        "readingProgress": { "type": "integer" },
+        "bookmarks": { "type": "array" },
+        "shareId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "type",
+        "language",
+        "targetAudience",
+        "writingStyle",
+        "visualStyle",
+        "layoutTemplate",
+        "enableImages",
+        "enableVoice",
+        "chapterCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BookChapter": {
+      "title": "BookChapter",
+      "description": "Individual chapter stored as a subcollection document under a UserBook.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "number": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "objective": { "type": "string", "maxLength": 1000 },
+        "notions": { "type": "array" },
+        "epigraph": { "type": "string", "maxLength": 1000 },
+        "paragraphs": { "type": "array" },
+        "scenes": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "bookId", "number", "title", "paragraphs", "scenes", "createdAt", "updatedAt"]
+    },
+    "SharedBook": {
+      "title": "SharedBook",
+      "description": "Publicly accessible book record readable by direct share link ID only.",
+      "type": "object",
+      "properties": {
+        "shareId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublished": { "type": "boolean" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "subtitle": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 12000 },
+        "salesDescription": { "type": "string", "maxLength": 15000 },
+        "generalIntroduction": { "type": "string", "maxLength": 25000 },
+        "generalConclusion": { "type": "string", "maxLength": 25000 },
+        "type": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "language": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "targetAudience": { "type": "string", "maxLength": 200 },
+        "writingStyle": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "visualStyle": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "layoutTemplate": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "enableImages": { "type": "boolean" },
+        "enableVoice": { "type": "boolean" },
+        "chapterCount": { "type": "integer" },
+        "targetChapters": { "type": "integer" },
+        "targetPages": { "type": "integer" },
+        "textDensity": { "type": "string", "maxLength": 40 },
+        "wordsPerPage": { "type": "integer" },
+        "coverImage": { "type": "string", "maxLength": 450000 },
+        "coverMode": { "type": "string", "maxLength": 20 },
+        "coverColor": { "type": "string", "maxLength": 20 },
+        "coverPrompt": { "type": "string", "maxLength": 2000 },
+        "coverUpdatedAt": { "type": "string", "maxLength": 60 },
+        "coverBrief": { "type": "object" },
+        "characters": { "type": "array" },
+        "glossary": { "type": "array" },
+        "bibliography": { "type": "array" },
+        "specification": { "type": "object" },
+        "qualityAudit": { "type": "object" },
+        "researchDossier": { "type": "object" },
+        "translations": { "type": "object" },
+        "isUserCreation": { "type": "boolean" },
+        "isVerbatimUserText": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "shareId",
+        "bookId",
+        "ownerId",
+        "isPublished",
+        "title",
+        "type",
+        "language",
+        "targetAudience",
+        "writingStyle",
+        "visualStyle",
+        "layoutTemplate",
+        "enableImages",
+        "enableVoice",
+        "chapterCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharedBookChapter": {
+      "title": "SharedBookChapter",
+      "description": "Chapter belonging to a published SharedBook.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shareId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "number": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "objective": { "type": "string", "maxLength": 1000 },
+        "notions": { "type": "array" },
+        "epigraph": { "type": "string", "maxLength": 1000 },
+        "paragraphs": { "type": "array" },
+        "scenes": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "shareId", "number", "title", "paragraphs", "scenes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user profile document."
+    },
+    "/users/{userId}/books/{bookId}": {
+      "schema": { "$ref": "#/entities/UserBook" },
+      "description": "Private library of books synced across devices for the authenticated user."
+    },
+    "/users/{userId}/books/{bookId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/BookChapter" },
+      "description": "Chapter documents under each synced UserBook."
+    },
+    "/sharedBooks/{shareId}": {
+      "schema": { "$ref": "#/entities/SharedBook" },
+      "description": "Published shared book snapshots readable by direct share link."
+    },
+    "/sharedBooks/{shareId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/SharedBookChapter" },
+      "description": "Chapter documents under each published SharedBook."
+    }
+  }
+}
